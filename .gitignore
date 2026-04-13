@@ -1,0 +1,26 @@
+# Environment
+.env
+*.env
+
+# Model files
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+models/
+
+# ComfyUI output
+ComfyUI/output/
+ComfyUI/input/
+ComfyUI/temp/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# macOS
+.DS_Store

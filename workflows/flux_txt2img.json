@@ -1,0 +1,83 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "_meta": {"title": "Load Diffusion Model"},
+    "inputs": {
+      "unet_name": "flux1-dev.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "2": {
+    "class_type": "VAELoader",
+    "_meta": {"title": "Load VAE"},
+    "inputs": {
+      "vae_name": "ae.safetensors"
+    }
+  },
+  "3": {
+    "class_type": "DualCLIPLoader",
+    "_meta": {"title": "DualCLIPLoader"},
+    "inputs": {
+      "clip_name1": "t5xxl_fp16.safetensors",
+      "clip_name2": "clip_l.safetensors",
+      "type": "flux"
+    }
+  },
+  "4": {
+    "class_type": "CLIPTextEncode",
+    "_meta": {"title": "Positive Prompt"},
+    "inputs": {
+      "clip": ["3", 0],
+      "text": "a beautiful landscape, photorealistic, highly detailed"
+    }
+  },
+  "5": {
+    "class_type": "EmptySD3LatentImage",
+    "_meta": {"title": "Empty Latent Image"},
+    "inputs": {
+      "width": 1024,
+      "height": 1024,
+      "batch_size": 1
+    }
+  },
+  "6": {
+    "class_type": "KSampler",
+    "_meta": {"title": "KSampler"},
+    "inputs": {
+      "model":          ["1", 0],
+      "positive":       ["4", 0],
+      "negative":       ["7", 0],
+      "latent_image":   ["5", 0],
+      "seed":           42,
+      "steps":          20,
+      "cfg":            3.5,
+      "sampler_name":   "euler",
+      "scheduler":      "simple",
+      "denoise":        1.0
+    }
+  },
+  "7": {
+    "class_type": "CLIPTextEncode",
+    "_meta": {"title": "Negative Prompt"},
+    "inputs": {
+      "clip": ["3", 0],
+      "text": "blurry, low quality, watermark, text"
+    }
+  },
+  "8": {
+    "class_type": "VAEDecode",
+    "_meta": {"title": "VAE Decode"},
+    "inputs": {
+      "samples": ["6", 0],
+      "vae":     ["2", 0]
+    }
+  },
+  "9": {
+    "class_type": "SaveImage",
+    "_meta": {"title": "Save Image"},
+    "inputs": {
+      "images":          ["8", 0],
+      "filename_prefix": "flux_output"
+    }
+  }
+}
