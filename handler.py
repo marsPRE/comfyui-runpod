@@ -115,49 +115,72 @@ def _inject_params(workflow: dict, job_input: dict) -> dict:
     Inject prompt, seed, and LoRA into the workflow nodes.
 
     Supported job_input keys:
-      prompt       — positive text prompt
+      prompt            — positive text prompt
       negative_prompt
-      seed         — integer seed (random if omitted)
+      seed              — integer seed (random if omitted)
       width, height
       steps
       cfg
-      lora_name    — filename in /runpod-volume/models/loras/
+      lora_name         — filename in /runpod-volume/models/loras/
       lora_strength
+      unet_name         — override diffusion model filename
     """
     import random
 
     prompt    = job_input.get("prompt", "a beautiful landscape, photorealistic")
-    neg       = job_input.get("negative_prompt", "blurry, low quality")
+    neg       = job_input.get("negative_prompt", "")
     seed      = job_input.get("seed",   random.randint(0, 2**32 - 1))
     width     = job_input.get("width",  1024)
     height    = job_input.get("height", 1024)
     steps     = job_input.get("steps",  20)
-    cfg       = job_input.get("cfg",    3.5)
+    cfg       = job_input.get("cfg",    5.0)
     lora_name = job_input.get("lora_name")
     lora_str  = job_input.get("lora_strength", 1.0)
+    unet_name = job_input.get("unet_name")
 
     for node_id, node in workflow.items():
-        cls = node.get("class_type", "")
+        cls   = node.get("class_type", "")
+        title = str(node.get("_meta", {}).get("title", "")).lower()
 
+        # Prompts
         if cls == "CLIPTextEncode":
-            text = node["inputs"].get("text", "")
-            if "positive" in str(node.get("_meta", {}).get("title", "")).lower() \
-               or not text.startswith("negative"):
+            if "negative" in title:
+                node["inputs"]["text"] = neg
+            else:
                 node["inputs"]["text"] = prompt
 
+        # Flux.1 classic sampler
         if cls in ("KSampler", "KSamplerAdvanced"):
-            node["inputs"]["seed"]   = seed
-            node["inputs"]["steps"]  = steps
-            node["inputs"]["cfg"]    = cfg
+            node["inputs"]["seed"]  = seed
+            node["inputs"]["steps"] = steps
+            node["inputs"]["cfg"]   = cfg
 
-        if cls == "EmptyLatentImage":
+        # Flux.2 Klein advanced sampler nodes
+        if cls == "RandomNoise":
+            node["inputs"]["noise_seed"] = seed
+
+        if cls == "CFGGuider":
+            node["inputs"]["cfg"] = cfg
+
+        if cls == "Flux2Scheduler":
+            node["inputs"]["steps"]  = steps
             node["inputs"]["width"]  = width
             node["inputs"]["height"] = height
 
+        # Latent image sizes
+        if cls in ("EmptyLatentImage", "EmptySD3LatentImage", "EmptyFlux2LatentImage"):
+            node["inputs"]["width"]  = width
+            node["inputs"]["height"] = height
+
+        # Model override
+        if cls == "UNETLoader" and unet_name:
+            node["inputs"]["unet_name"] = unet_name
+
+        # LoRA
         if cls == "LoraLoader" and lora_name:
-            node["inputs"]["lora_name"]          = lora_name
-            node["inputs"]["strength_model"]     = lora_str
-            node["inputs"]["strength_clip"]      = lora_str
+            node["inputs"]["lora_name"]      = lora_name
+            node["inputs"]["strength_model"] = lora_str
+            node["inputs"]["strength_clip"]  = lora_str
 
     return workflow
 
